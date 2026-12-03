@@ -31,7 +31,16 @@ html,body { margin:0; height:100%; font:13px/1.45 "Segoe UI", system-ui, Arial, 
 .mark { width:32px; height:32px; border-radius:6px; background:#e7f1fb; color:#0576e8; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
 .mark.key { background:#e8f7ee; color:#1b7f3b; }
 .card b { display:block; }
-.meta { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tb button.wide { width:auto; padding:0 10px; font-size:12px; font-weight:600; }
+.gico { width:18px; height:18px; flex:none; color:#0576e8; display:flex; }
+.gico svg { width:18px; height:18px; display:block; }
+.gact { width:22px; height:22px; border:none; background:transparent; color:#6b7280; cursor:pointer; font-size:15px; line-height:20px; padding:0; flex:none; border-radius:3px; }
+.gact:hover { background:#fde8e6; color:#b42318; }
+.gact.edit:hover { background:#d6ebfa; color:#0576e8; }
+.icons { display:flex; flex-wrap:wrap; gap:6px; max-width:460px; }
+.icons button { width:36px; height:36px; border:1px solid #d5d8de; background:#fff; border-radius:4px; cursor:pointer; color:#3a4250; padding:7px; }
+.icons button.on { border-color:#0576e8; background:#e8f3fc; color:#0576e8; }
+.meta { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:flex; align-items:center; gap:4px; }
 .btn { height:32px; border-radius:16px; border:none; background:var(--blue); color:#fff; padding:0 16px; cursor:pointer; font-size:13px; }
 .btn:hover { background:var(--blue-h); }
 .btn.sec { background:#f3f4f6; color:#333; border:1px solid #d5d8de; }
@@ -78,7 +87,7 @@ input[type=radio], input[type=checkbox] { width:16px; height:16px; max-width:16p
   <aside class="side">
     <div class="tb">
       <button class="primary" title="Новая запись" onclick="openItem()">+</button>
-      <button title="Новая группа" onclick="openGroup()">&#9702;</button>
+      <button class="wide" title="Новая группа" onclick="openGroup()">Группа</button>
       <button title="Справка" onclick="openHelp()">?</button>
       <button title="Лицензия" onclick="openLicense()">&#128273;</button>
       <button title="Обновить" onclick="reloadAll()">&#8635;</button>
@@ -117,10 +126,12 @@ input[type=radio], input[type=checkbox] { width:16px; height:16px; max-width:16p
     <h2 id="gTitle">Группа<button type="button" onclick="closeGroup()">×</button></h2>
     <div class="inner">
       <label>Название</label><input id="g_name" maxlength="80">
+      <label>Значок</label>
+      <div class="icons" id="gIcons"></div>
       <div id="gMsg" class="hint"></div>
     </div>
     <div class="actions">
-      <button class="btn sec" type="button" id="gDel" onclick="removeGroup()">Удалить</button>
+      <button class="btn warn" type="button" id="gDel" onclick="removeGroup()">Удалить группу</button>
       <button class="btn sec" type="button" onclick="closeGroup()">Отмена</button>
       <button class="btn" type="button" onclick="saveGroup()">Сохранить</button>
     </div>
@@ -229,6 +240,42 @@ const API = "/webman/3rdparty/KeyVault/api";
 let store = {folder:"", ready:false, need_folder:true, groups:[], items:[], counts:{items:0, groups:0}, free_items:3, free_groups:2, error:""};
 let lic = {activated:false, limited:true, serial:"", message:""};
 let groupFilter = "all";
+let groupIcon = "folder";
+const GROUP_ICONS = [
+  ["folder", "Папка"],
+  ["site", "Сайт"],
+  ["app", "Программа"],
+  ["service", "Сервис"],
+  ["server", "Сервер"],
+  ["mail", "Почта"],
+  ["key", "Ключ"],
+  ["user", "Учётка"],
+  ["bank", "Банк"],
+  ["cloud", "Облако"]
+];
+function iconSvg(id){
+  const common = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">';
+  const body = {
+    folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H8l1.4 1.5h6.1A1.5 1.5 0 0 1 17 8v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15.2V6.5z"/>',
+    site: '<circle cx="10" cy="10" r="6.5"/><path d="M3.5 10h13M10 3.5c1.8 1.8 2.6 4.2 2.6 6.5S11.8 14.7 10 16.5C8.2 14.7 7.4 12.3 7.4 10S8.2 5.3 10 3.5z"/>',
+    app: '<rect x="3.5" y="4" width="13" height="12" rx="1.5"/><path d="M3.5 7.5h13"/>',
+    service: '<circle cx="10" cy="10" r="2.2"/><path d="M10 3.2v2.1M10 14.7v2.1M3.2 10h2.1M14.7 10h2.1M5.2 5.2l1.5 1.5M13.3 13.3l1.5 1.5M14.8 5.2l-1.5 1.5M6.7 13.3l-1.5 1.5"/>',
+    server: '<rect x="3.5" y="3.5" width="13" height="4" rx="1"/><rect x="3.5" y="8.5" width="13" height="4" rx="1"/><rect x="3.5" y="13.5" width="13" height="3.2" rx="1"/><path d="M6 5.5h.01M6 10.5h.01"/>',
+    mail: '<rect x="3" y="5" width="14" height="10" rx="1.5"/><path d="M3.5 6l6.5 5L16.5 6"/>',
+    key: '<circle cx="7" cy="10" r="2.6"/><path d="M9.4 10H17l-1.4 1.6L17 13.2h-1.6"/>',
+    user: '<circle cx="10" cy="7" r="2.4"/><path d="M4.5 16.2c.8-2.6 2.8-4 5.5-4s4.7 1.4 5.5 4"/>',
+    bank: '<path d="M3.5 8.2L10 4l6.5 4.2"/><path d="M4.5 8.5v6.2M8 8.5v6.2M12 8.5v6.2M15.5 8.5v6.2M3.5 15.2h13"/>',
+    cloud: '<path d="M6.5 14.5h7.2a3 3 0 0 0 .4-6 4.2 4.2 0 0 0-8-1.1 3 3 0 0 0 .4 7.1z"/>',
+    all: '<path d="M4 6h12M4 10h12M4 14h12"/>',
+    none: '<rect x="4" y="4" width="12" height="12" rx="1.5" stroke-dasharray="2.2 1.8"/>'
+  };
+  return common + (body[id] || body.folder) + "</svg>";
+}
+function groupIconOf(id){
+  if (!id) return "none";
+  const row = (store.groups || []).find(function(g){ return g.id === id; });
+  return (row && row.icon) || "folder";
+}
 let editingItem = null;
 let editingGroup = null;
 let viewing = null;
@@ -350,21 +397,37 @@ function countIn(id){
 function renderGroups(){
   const el = document.getElementById("groupList");
   el.textContent = "";
-  const rows = [{id:"all", name:"Все записи"}].concat(store.groups || []).concat([{id:"none", name:"Без группы"}]);
+  const rows = [{id:"all", name:"Все записи", icon:"all"}].concat(store.groups || []).concat([{id:"none", name:"Без группы", icon:"none"}]);
   rows.forEach(function(row){
     const node = document.createElement("div");
     node.className = "grow" + (groupFilter === row.id ? " active" : "");
+    const ico = document.createElement("span");
+    ico.className = "gico";
+    ico.innerHTML = iconSvg(row.icon || "folder");
     const name = document.createElement("b");
     name.textContent = row.name;
     const count = document.createElement("span");
     count.className = "gcount";
     count.textContent = String(row.id === "all" ? (store.items || []).length : countIn(row.id));
+    node.appendChild(ico);
     node.appendChild(name);
     node.appendChild(count);
     node.onclick = function(){ groupFilter = row.id; renderGroups(); renderItems(); };
     if (row.id !== "all" && row.id !== "none") {
-      node.title = "Двойной щелчок изменяет группу";
-      node.ondblclick = function(ev){ ev.stopPropagation(); openGroup(row); };
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "gact edit";
+      edit.title = "Изменить группу";
+      edit.textContent = "✎";
+      edit.onclick = function(ev){ ev.stopPropagation(); openGroup(row); };
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "gact";
+      del.title = "Удалить группу";
+      del.textContent = "×";
+      del.onclick = function(ev){ ev.stopPropagation(); editingGroup = row; removeGroup(); };
+      node.appendChild(edit);
+      node.appendChild(del);
     }
     el.appendChild(node);
   });
@@ -409,7 +472,11 @@ function renderItems(){
     title.textContent = item.title || "Без названия";
     const meta = document.createElement("div");
     meta.className = "meta";
-    meta.textContent = kindName(item.kind) + " · " + groupName(item.group_id) + (item.login ? " · " + item.login : "");
+    const gico = document.createElement("span");
+    gico.className = "gico";
+    gico.innerHTML = iconSvg(groupIconOf(item.group_id));
+    meta.appendChild(gico);
+    meta.appendChild(document.createTextNode(kindName(item.kind) + " · " + groupName(item.group_id) + (item.login ? " · " + item.login : "")));
     text.appendChild(title);
     text.appendChild(meta);
     card.appendChild(mark);
@@ -563,14 +630,30 @@ async function grantShare(){
   }
 }
 
+function paintGroupIcons(){
+  const box = document.getElementById("gIcons");
+  if (!box) return;
+  box.textContent = "";
+  GROUP_ICONS.forEach(function(pair){
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.title = pair[1];
+    btn.className = groupIcon === pair[0] ? "on" : "";
+    btn.innerHTML = iconSvg(pair[0]);
+    btn.onclick = function(){ groupIcon = pair[0]; paintGroupIcons(); };
+    box.appendChild(btn);
+  });
+}
 function closeGroup(){ document.getElementById("gmask").classList.remove("on"); }
 function openGroup(row){
   if (!store.folder) { openFolder(); return; }
   editingGroup = row || null;
+  groupIcon = (row && row.icon) || "folder";
   document.getElementById("gTitle").textContent = row ? "Группа" : "Новая группа";
   document.getElementById("g_name").value = row ? row.name : "";
   document.getElementById("gDel").style.display = row ? "" : "none";
   document.getElementById("gMsg").textContent = "";
+  paintGroupIcons();
   document.getElementById("gmask").classList.add("on");
   document.getElementById("g_name").focus();
 }
@@ -580,7 +663,8 @@ async function saveGroup(){
   try {
     const d = await api("/api/group", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({
       id: editingGroup ? editingGroup.id : "",
-      name: document.getElementById("g_name").value
+      name: document.getElementById("g_name").value,
+      icon: groupIcon
     })});
     if (!d.ok) {
       msg.className = "err"; msg.textContent = d.msg || "Не сохранено";

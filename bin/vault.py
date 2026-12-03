@@ -99,6 +99,14 @@ def new_id():
     return "%d-%s" % (int(time.time() * 1000), os.urandom(3).hex())
 
 
+GROUP_ICONS = ("folder", "site", "app", "service", "server", "mail", "key", "user", "bank", "cloud")
+
+
+def group_icon(value):
+    value = str(value or "").strip()
+    return value if value in GROUP_ICONS else "folder"
+
+
 def empty_store():
     return {"groups": [], "items": []}
 
@@ -114,7 +122,7 @@ def normalize(data):
         if not gid or not name or gid in seen:
             continue
         seen.add(gid)
-        groups.append({"id": gid, "name": name})
+        groups.append({"id": gid, "name": name, "icon": group_icon(raw.get("icon"))})
     known = {row["id"] for row in groups}
     items = []
     seen_items = set()
@@ -256,7 +264,7 @@ def state(query=""):
         return base
     base["ready"] = True
     base["counts"] = counts(data)
-    base["groups"] = [{"id": row["id"], "name": row["name"]} for row in data["groups"]]
+    base["groups"] = [{"id": row["id"], "name": row["name"], "icon": row.get("icon") or "folder"} for row in data["groups"]]
     needle = (query or "").strip().lower()
     rows = []
     for item in data["items"]:
@@ -321,6 +329,7 @@ def save_group(payload):
     name = clean(payload.get("name"), 80).strip()
     if not name:
         return {"ok": False, "msg": "Введите название группы."}
+    icon = group_icon(payload.get("icon"))
 
     def change(data):
         gid = safe_id(payload.get("id"))
@@ -331,10 +340,11 @@ def save_group(payload):
             for row in data["groups"]:
                 if row["id"] == gid:
                     row["name"] = name
+                    row["icon"] = icon
                     return {"ok": True, "id": gid, "msg": "Группа сохранена."}
             return {"ok": False, "msg": "Группа не найдена."}
         gid = new_id()
-        data["groups"].append({"id": gid, "name": name})
+        data["groups"].append({"id": gid, "name": name, "icon": icon})
         return {"ok": True, "id": gid, "msg": "Группа создана."}
 
     result = _mutate(change)

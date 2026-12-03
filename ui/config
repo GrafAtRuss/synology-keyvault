@@ -2,7 +2,7 @@
     "Main.js": {
         "SYNO.SDS.KeyVault.Instance": {
             "type": "app",
-            "version": "1.0.0",
+            "version": "1.0.2",
             "title": "Synology Keys & Passwords",
             "desc": "Ключи и пароли",
             "icon": "images/icon_{0}.png",
