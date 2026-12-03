@@ -1,0 +1,23 @@
+{
+    "Main.js": {
+        "SYNO.SDS.KeyVault.Instance": {
+            "type": "app",
+            "version": "1.0.0",
+            "title": "Synology Keys & Passwords",
+            "desc": "Ключи и пароли",
+            "icon": "images/icon_{0}.png",
+            "texts": "texts",
+            "allowMultiInstance": false,
+            "waterfallLoadTexts": true,
+            "appWindow": "SYNO.SDS.KeyVault.Main",
+            "depend": []
+        },
+        "SYNO.SDS.KeyVault.Main": {
+            "type": "lib",
+            "title": "Synology Keys & Passwords",
+            "icon": "images/icon_{0}.png",
+            "texts": "texts",
+            "depend": []
+        }
+    }
+}

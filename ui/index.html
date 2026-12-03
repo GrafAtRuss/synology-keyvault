@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Synology Keys & Passwords</title>
+<style>
+:root { --blue:#0576e8; --blue-h:#0460c0; --bg:#f4f5f7; --line:#e5e7eb; --text:#2b2f33; --muted:#6b7280; }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; font:13px/1.45 "Segoe UI", system-ui, Arial, sans-serif; color:var(--text); background:var(--bg); }
+.app { display:flex; height:100vh; }
+.side { width:260px; background:#fff; border-right:1px solid var(--line); display:flex; flex-direction:column; }
+.tb { display:flex; gap:6px; padding:10px; border-bottom:1px solid var(--line); }
+.tb button { width:32px; height:32px; border-radius:3px; border:1px solid #cfd4da; background:#fff; color:#333; cursor:pointer; font-size:16px; padding:0; }
+.tb button.primary { background:var(--blue); border-color:var(--blue); color:#fff; font-size:20px; font-weight:500; }
+.groups { flex:1; overflow:auto; }
+.grow { padding:9px 12px; border-bottom:1px solid #f2f3f5; cursor:pointer; display:flex; gap:8px; align-items:center; }
+.grow.active, .grow:hover { background:#e8f3fc; }
+.grow b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gcount { margin-left:auto; color:#8a9099; font-size:12px; }
+.empty { color:var(--muted); text-align:center; padding:28px 16px; }
+.main { flex:1; display:flex; flex-direction:column; min-width:0; }
+.top { background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; font-size:16px; font-weight:600; display:flex; justify-content:space-between; gap:12px; align-items:center; }
+.top span { font-size:12px; font-weight:400; color:var(--muted); }
+.body { flex:1; overflow:auto; padding:16px; }
+.search { margin-bottom:12px; }
+.search input { width:100%; max-width:none; }
+.banner { background:#fff; border:1px solid var(--line); border-radius:4px; padding:16px; display:flex; gap:14px; align-items:flex-start; }
+.badge { width:42px; height:42px; border-radius:50%; background:#e7f1fb; display:flex; align-items:center; justify-content:center; font-size:18px; flex:none; }
+.card { background:#fff; border:1px solid var(--line); border-radius:4px; margin-bottom:8px; padding:10px 12px; display:flex; gap:10px; align-items:center; cursor:pointer; }
+.card:hover { background:#f3f8fd; }
+.mark { width:32px; height:32px; border-radius:6px; background:#e7f1fb; color:#0576e8; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
+.mark.key { background:#e8f7ee; color:#1b7f3b; }
+.card b { display:block; }
+.meta { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.btn { height:32px; border-radius:16px; border:none; background:var(--blue); color:#fff; padding:0 16px; cursor:pointer; font-size:13px; }
+.btn:hover { background:var(--blue-h); }
+.btn.sec { background:#f3f4f6; color:#333; border:1px solid #d5d8de; }
+.btn.sec:hover { background:#e9ebef; }
+.btn.warn { background:#fff; color:#b42318; border:1px solid #f0c2be; }
+.foot { border-top:1px solid var(--line); background:#fff; color:#8a9099; font-size:11px; text-align:center; padding:6px 10px; }
+.foot a { color:#0576e8; }
+.mask { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; z-index:20; }
+.mask.on { display:flex; }
+.wiz { width:560px; max-width:calc(100vw - 32px); background:#fff; border-radius:4px; box-shadow:0 12px 40px rgba(0,0,0,.28); overflow:hidden; display:flex; flex-direction:column; max-height:calc(100vh - 32px); }
+.wiz h2 { margin:0; background:var(--blue); color:#fff; font-size:15px; font-weight:600; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+.wiz h2 button { background:none; border:none; color:#fff; font-size:18px; cursor:pointer; }
+.wiz .inner { padding:16px 18px; overflow:auto; }
+.wiz .actions { display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; background:#f7f8fa; border-top:1px solid var(--line); }
+.wiz .actions .btn { min-width:88px; }
+label { display:block; margin:10px 0 4px; font-weight:600; }
+input, select, textarea { width:100%; max-width:460px; border:1px solid #cfd4da; border-radius:3px; padding:6px 8px; font-size:13px; font-family:inherit; }
+.tree { border:1px solid #d0d4da; background:#fff; }
+.tree-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:36px; padding:0 10px; background:#f5f6f8; border-bottom:1px solid #e3e5e8; }
+.tree-body { max-height:240px; overflow:auto; }
+.frow { display:flex; align-items:center; gap:8px; height:32px; margin:0; padding:0 10px; border-bottom:1px solid #f3f4f6; font-weight:400; cursor:pointer; }
+.frow:hover { background:#e8f3fc; }
+.open { margin-left:auto; width:28px; height:28px; line-height:26px; text-align:center; color:#0576e8; font-size:18px; }
+.mkdir { display:flex; gap:8px; align-items:center; margin-top:8px; }
+.mkdir input { flex:1; width:auto; max-width:none; }
+.kv { display:grid; grid-template-columns:140px 1fr; gap:6px 10px; }
+.err { color:#c0392b; white-space:pre-wrap; margin-top:8px; }
+.hint { color:var(--muted); margin-top:6px; }
+.side-foot { border-top:1px solid var(--line); padding:8px 10px; background:#fff; }
+.side-foot button { width:100%; height:30px; border:1px solid #d5d8de; background:#fff; border-radius:3px; color:#333; cursor:pointer; font-size:12px; }
+.kind { display:flex; gap:16px; margin-top:4px; font-weight:400; }
+.kind label { margin:0; font-weight:400; display:flex; align-items:center; gap:6px; }
+input[type=radio], input[type=checkbox] { width:16px; height:16px; max-width:16px; padding:0; margin:0; flex:none; }
+.secretbox { display:flex; gap:8px; align-items:center; }
+.secretbox input { flex:1; max-width:none; font-family:ui-monospace, Consolas, monospace; }
+.notice-text { margin:0; white-space:pre-wrap; }
+.wiz.sheet { width:880px; height:min(78vh, 680px); }
+.wiz.sheet iframe { flex:1; border:0; width:100%; background:#fff; }
+.folderpath { font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="tb">
+      <button class="primary" title="Новая запись" onclick="openItem()">+</button>
+      <button title="Новая группа" onclick="openGroup()">&#9702;</button>
+      <button title="Справка" onclick="openHelp()">?</button>
+      <button title="Лицензия" onclick="openLicense()">&#128273;</button>
+      <button title="Обновить" onclick="reloadAll()">&#8635;</button>
+    </div>
+    <div class="groups" id="groupList"></div>
+    <div class="side-foot"><button type="button" onclick="openFolder()">Папка хранилища</button></div>
+  </aside>
+  <section class="main">
+    <div class="top">Synology Keys & Passwords <span id="limitText"></span></div>
+    <div class="body" id="main">
+      <div class="search"><input id="q" placeholder="Поиск по названию, логину, адресу, заметке и секрету"></div>
+      <div id="list"></div>
+    </div>
+    <div class="foot">Автор: Ермаков Алексей Сергеевич · ИП Ермаков А.С. · <a href="https://ип-ермаков.рф" target="_blank">ип-ермаков.рф</a> · info@ip-ermakov.ru · +7-991-866-1848 · <a href="#" onclick="openLicense(); return false;" id="licFoot">Лицензия</a></div>
+  </section>
+</div>
+
+<div class="mask" id="fmask">
+  <div class="wiz" style="width:640px">
+    <h2>Папка хранилища<button type="button" onclick="closeFolder()">×</button></h2>
+    <div class="inner">
+      <div class="hint">Щелчок по папке открывает её. «Выбрать» берёт открытую папку. Файл synology.keyvault будет лежать в ней.</div>
+      <div class="tree" style="margin-top:10px">
+        <div class="tree-head"><span id="dirPath" class="folderpath">Общие папки</span><button type="button" class="btn sec" onclick="pickFolder()">Выбрать</button></div>
+        <div class="tree-body" id="dirList"></div>
+      </div>
+      <div class="mkdir"><input id="newFolder" placeholder="Новая папка"><button type="button" class="btn sec" onclick="createFolder()">Создать папку</button></div>
+      <div id="dirMsg" class="hint"></div>
+    </div>
+    <div class="actions"><button class="btn sec" type="button" onclick="closeFolder()">Закрыть</button></div>
+  </div>
+</div>
+
+<div class="mask" id="gmask">
+  <div class="wiz">
+    <h2 id="gTitle">Группа<button type="button" onclick="closeGroup()">×</button></h2>
+    <div class="inner">
+      <label>Название</label><input id="g_name" maxlength="80">
+      <div id="gMsg" class="hint"></div>
+    </div>
+    <div class="actions">
+      <button class="btn sec" type="button" id="gDel" onclick="removeGroup()">Удалить</button>
+      <button class="btn sec" type="button" onclick="closeGroup()">Отмена</button>
+      <button class="btn" type="button" onclick="saveGroup()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="emask">
+  <div class="wiz">
+    <h2 id="eTitle">Запись<button type="button" onclick="closeItem()">×</button></h2>
+    <div class="inner">
+      <div class="kind">
+        <label><input type="radio" name="kind" value="key"> Лицензионный ключ</label>
+        <label><input type="radio" name="kind" value="password" checked> Пароль</label>
+      </div>
+      <label>Название</label><input id="i_title" maxlength="200">
+      <label>Группа</label><select id="i_group"></select>
+      <label>Логин</label><input id="i_login" maxlength="200" autocomplete="off">
+      <label id="i_secret_label">Пароль</label>
+      <input id="i_secret" type="password" maxlength="8000" autocomplete="new-password">
+      <div class="hint" id="i_secret_hint"></div>
+      <label>Адрес или продукт</label><input id="i_url" maxlength="500">
+      <label>Заметка</label><textarea id="i_note" rows="3" maxlength="4000"></textarea>
+      <div id="eMsg" class="hint"></div>
+    </div>
+    <div class="actions">
+      <button class="btn sec" type="button" onclick="closeItem()">Отмена</button>
+      <button class="btn" type="button" onclick="saveItem()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="vmask">
+  <div class="wiz">
+    <h2 id="vTitle">Запись<button type="button" onclick="closeView()">×</button></h2>
+    <div class="inner">
+      <div class="kv" id="vMeta"></div>
+      <label>Ключ или пароль</label>
+      <div class="secretbox">
+        <input id="v_secret" type="password" readonly>
+        <button class="btn sec" type="button" id="vShow" onclick="toggleSecret()">Показать</button>
+        <button class="btn sec" type="button" onclick="copySecret()">Копировать</button>
+      </div>
+      <div id="vMsg" class="hint"></div>
+    </div>
+    <div class="actions">
+      <button class="btn warn" type="button" onclick="removeItem()">Удалить</button>
+      <button class="btn sec" type="button" onclick="editFromView()">Изменить</button>
+      <button class="btn sec" type="button" onclick="closeView()">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="imask">
+  <div class="wiz" style="width:520px">
+    <h2>Лицензия<button onclick="closeInfo()">×</button></h2>
+    <div class="inner"><div class="kv" id="licInfo"></div><div id="infoMsg" class="hint"></div></div>
+    <div class="actions"><button class="btn sec" type="button" onclick="closeInfo()">Закрыть</button><button class="btn sec" type="button" onclick="showOnline()">Изменить</button></div>
+  </div>
+</div>
+<div class="mask" id="lmask">
+  <div class="wiz" style="width:520px">
+    <h2>Онлайн-активация<button onclick="closeLicense()">×</button></h2>
+    <div class="inner">
+      <label>Лицензионный ключ</label><input id="lic_key" placeholder="APPL-...." autocomplete="off">
+      <div id="licMsg" class="hint"></div>
+      <div class="hint">Ключ должен быть выдан приложению keyvault. Номер устройства подставится сам.</div>
+    </div>
+    <div class="actions">
+      <button class="btn sec" type="button" onclick="closeLicense()">Закрыть</button>
+      <button class="btn sec" type="button" onclick="openOffline()">Офлайн-активация</button>
+      <button class="btn" type="button" onclick="activateLicense()">Активировать</button>
+    </div>
+  </div>
+</div>
+<div class="mask" id="omask">
+  <div class="wiz" style="width:520px">
+    <h2>Офлайн-активация<button onclick="closeOffline()">×</button></h2>
+    <div class="inner">
+      <label>Серийный номер DSM</label><input id="off_serial" readonly>
+      <label>Лицензионный ключ</label><input id="off_key" placeholder="APPL-...." autocomplete="off">
+      <div class="hint">На сайте ип-ермаков.рф откройте «Офлайн-активация», укажите ключ, серийный номер и приложение keyvault. Вставьте полученный код сюда.</div>
+      <label>Секретный код</label><textarea id="lic_secret" rows="3" spellcheck="false" placeholder="APPL1...."></textarea>
+      <div id="offMsg" class="hint"></div>
+    </div>
+    <div class="actions">
+      <button class="btn sec" type="button" onclick="backToOnline()">Назад</button>
+      <button class="btn" type="button" onclick="activateOffline()">Активировать</button>
+    </div>
+  </div>
+</div>
+<div class="mask" id="nmask">
+  <div class="wiz" style="width:480px">
+    <h2>Сообщение<button type="button" onclick="closeNotice()">×</button></h2>
+    <div class="inner"><p class="notice-text" id="noticeText"></p></div>
+    <div class="actions"><button class="btn" type="button" onclick="closeNotice()">Закрыть</button></div>
+  </div>
+</div>
+<div class="mask" id="hmask">
+  <div class="wiz sheet">
+    <h2>Справка<button type="button" onclick="closeHelp()">×</button></h2>
+    <iframe id="helpFrame" title="Справка" src="about:blank"></iframe>
+  </div>
+</div>
+<script>
+const API = "/webman/3rdparty/KeyVault/api";
+let store = {folder:"", ready:false, need_folder:true, groups:[], items:[], counts:{items:0, groups:0}, free_items:3, free_groups:2, error:""};
+let lic = {activated:false, limited:true, serial:"", message:""};
+let groupFilter = "all";
+let editingItem = null;
+let editingGroup = null;
+let viewing = null;
+let revealed = "";
+let searchTimer = 0;
+
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return "&#" + c.charCodeAt(0) + ";"; });
+}
+function notice(text){
+  document.getElementById("noticeText").textContent = text || "";
+  document.getElementById("nmask").classList.add("on");
+}
+function closeNotice(){ document.getElementById("nmask").classList.remove("on"); }
+function openHelp(){
+  document.getElementById("helpFrame").src = "help/rus/viewer.html?_ts=" + Date.now();
+  document.getElementById("hmask").classList.add("on");
+}
+function closeHelp(){ document.getElementById("hmask").classList.remove("on"); }
+function synoToken(){
+  try { return (parent.SYNO && parent.SYNO.SDS && parent.SYNO.SDS.Session && parent.SYNO.SDS.Session.SynoToken) || ""; }
+  catch (e) { return ""; }
+}
+function unwrapApi(parsed){
+  var guard = 0;
+  while (parsed && parsed.success === true && parsed.data && guard < 3) {
+    parsed = parsed.data;
+    if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch (e) { break; } }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) break;
+    guard += 1;
+    if (!(parsed.success === true && parsed.data)) break;
+  }
+  if (parsed && parsed.success === false) {
+    var code = parsed.error && (parsed.error.code || parsed.error.errors || parsed.error);
+    if (code === 119 || code === 107 || code === 106) throw new Error("Сессия DSM устарела. Обновите страницу входа.");
+    throw new Error("Веб-API DSM отклонил запрос" + (code ? " (" + code + ")" : "") + ". Перезапустите пакет.");
+  }
+  return parsed;
+}
+async function postRelay(url, path, opt){
+  opt = opt || {};
+  const token = synoToken();
+  const method = String(opt.method || "GET").toUpperCase();
+  const params = new URLSearchParams();
+  params.set("relay_method", method);
+  params.set("relay_path", path);
+  if (opt.body) params.set("relay_body", typeof opt.body === "string" ? opt.body : JSON.stringify(opt.body));
+  if (token) params.set("SynoToken", token);
+  const headers = {"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"};
+  if (token) headers["X-SYNO-TOKEN"] = token;
+  const r = await fetch(url, {method: "POST", credentials: "same-origin", headers: headers, body: params.toString()});
+  const t = await r.text();
+  if (t.indexOf("#!/") === 0) throw new Error("cgi");
+  let parsed;
+  try { parsed = JSON.parse(t); }
+  catch (e) {
+    var brace = t.indexOf("{");
+    if (brace < 0) throw new Error("not-json");
+    parsed = JSON.parse(t.slice(brace));
+  }
+  const data = unwrapApi(parsed);
+  if (data && data.integrity === false) throw new Error(data.error || "Файлы пакета изменены");
+  if (!data || typeof data !== "object") throw new Error("not-json");
+  return data;
+}
+async function viaCgi(path, opt){ return postRelay("/webman/3rdparty/KeyVault/api.cgi", path, opt); }
+async function viaProxy(path, opt){
+  const r = await fetch(API + path, Object.assign({credentials: "same-origin"}, opt || {}));
+  const t = await r.text();
+  let parsed;
+  try { parsed = JSON.parse(t); }
+  catch (e) { throw new Error("proxy"); }
+  if (parsed && parsed.integrity === false) throw new Error(parsed.error || "Файлы пакета изменены");
+  if (!r.ok) throw new Error((parsed && parsed.error) || ("HTTP " + r.status));
+  return parsed;
+}
+async function viaWebapi(path, opt){
+  const params = new URLSearchParams();
+  params.set("api", "SYNO.KeyVault.Api");
+  params.set("method", "relay");
+  params.set("version", "1");
+  const token = synoToken();
+  if (token) params.set("SynoToken", token);
+  return postRelay("/webapi/entry.cgi?" + params.toString(), path, opt);
+}
+async function api(path, opt){
+  var last = "Служба не подключена к веб-серверу DSM";
+  var steps = [viaProxy, viaCgi, viaWebapi];
+  for (var i = 0; i < steps.length; i++) {
+    try { return await steps[i](path, opt); }
+    catch (e) {
+      var msg = (e && e.message) || "";
+      if (msg.indexOf("Файлы пакета") === 0 || msg.indexOf("Сессия DSM") === 0) throw e;
+      if (msg) last = msg;
+    }
+  }
+  throw new Error(last);
+}
+function kindName(kind){ return kind === "key" ? "Лицензионный ключ" : "Пароль"; }
+function groupName(id){
+  if (!id) return "Без группы";
+  const row = (store.groups || []).find(function(g){ return g.id === id; });
+  return row ? row.name : "Без группы";
+}
+function visibleItems(){
+  return (store.items || []).filter(function(item){
+    if (groupFilter === "all") return true;
+    if (groupFilter === "none") return !item.group_id;
+    return item.group_id === groupFilter;
+  });
+}
+function countIn(id){
+  return (store.items || []).filter(function(item){
+    if (id === "all") return true;
+    if (id === "none") return !item.group_id;
+    return item.group_id === id;
+  }).length;
+}
+function renderGroups(){
+  const el = document.getElementById("groupList");
+  el.textContent = "";
+  const rows = [{id:"all", name:"Все записи"}].concat(store.groups || []).concat([{id:"none", name:"Без группы"}]);
+  rows.forEach(function(row){
+    const node = document.createElement("div");
+    node.className = "grow" + (groupFilter === row.id ? " active" : "");
+    const name = document.createElement("b");
+    name.textContent = row.name;
+    const count = document.createElement("span");
+    count.className = "gcount";
+    count.textContent = String(row.id === "all" ? (store.items || []).length : countIn(row.id));
+    node.appendChild(name);
+    node.appendChild(count);
+    node.onclick = function(){ groupFilter = row.id; renderGroups(); renderItems(); };
+    if (row.id !== "all" && row.id !== "none") {
+      node.title = "Двойной щелчок изменяет группу";
+      node.ondblclick = function(ev){ ev.stopPropagation(); openGroup(row); };
+    }
+    el.appendChild(node);
+  });
+}
+function renderItems(){
+  const box = document.getElementById("list");
+  box.textContent = "";
+  if (store.need_folder) {
+    box.innerHTML = '<div class="banner"><div class="badge">&#128274;</div><div><b>Папка ещё не выбрана</b><div class="hint">Укажите папку на NAS. В ней будет зашифрованный файл synology.keyvault.</div><div style="margin-top:10px"><button class="btn" id="pickNow">Выбрать папку</button></div></div></div>';
+    document.getElementById("pickNow").onclick = openFolder;
+    return;
+  }
+  if (store.error) {
+    const banner = document.createElement("div");
+    banner.className = "banner";
+    banner.innerHTML = '<div class="badge">!</div><div><b>Хранилище не открылось</b></div>';
+    const err = document.createElement("div");
+    err.className = "err";
+    err.textContent = store.error;
+    banner.lastChild.appendChild(err);
+    box.appendChild(banner);
+    return;
+  }
+  const items = visibleItems();
+  if (!items.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = store.counts && store.counts.items ? "В этом разделе ничего не найдено." : "Записей ещё нет. Нажмите + чтобы добавить ключ или пароль.";
+    box.appendChild(empty);
+    return;
+  }
+  items.forEach(function(item){
+    const card = document.createElement("div");
+    card.className = "card";
+    const mark = document.createElement("div");
+    mark.className = "mark" + (item.kind === "key" ? " key" : "");
+    mark.textContent = item.kind === "key" ? "К" : "П";
+    const text = document.createElement("div");
+    text.style.minWidth = "0";
+    text.style.flex = "1";
+    const title = document.createElement("b");
+    title.textContent = item.title || "Без названия";
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = kindName(item.kind) + " · " + groupName(item.group_id) + (item.login ? " · " + item.login : "");
+    text.appendChild(title);
+    text.appendChild(meta);
+    card.appendChild(mark);
+    card.appendChild(text);
+    card.onclick = function(){ openView(item.id); };
+    box.appendChild(card);
+  });
+}
+function paintLicense(){
+  const foot = document.getElementById("licFoot");
+  if (foot) foot.textContent = lic.activated ? "Лицензия активна" : "Лицензия не активирована";
+  const limit = document.getElementById("limitText");
+  if (!limit) return;
+  if (lic.activated) limit.textContent = "Лицензия активна";
+  else limit.textContent = "Без лицензии: " + ((store.counts && store.counts.items) || 0) + " из " + (store.free_items || 3) + " записей, " + ((store.counts && store.counts.groups) || 0) + " из " + (store.free_groups || 2) + " групп";
+}
+async function reloadAll(){
+  const q = document.getElementById("q").value.trim();
+  try {
+    store = await api("/api/vault?q=" + encodeURIComponent(q));
+    try { lic = await api("/api/license"); } catch (e) {}
+    paintLicense();
+    if (groupFilter !== "all" && groupFilter !== "none" && !(store.groups || []).some(function(g){ return g.id === groupFilter; })) groupFilter = "all";
+    renderGroups();
+    renderItems();
+  } catch (e) {
+    document.getElementById("list").innerHTML = '<div class="banner"><div class="badge">!</div><div><b>Служба пакета не отвечает</b><div class="err">'+esc(e.message)+'</div><div class="hint">Откройте Центр пакетов и убедитесь, что пакет в состоянии «Выполняется», затем нажмите обновить.</div></div></div>';
+  }
+}
+document.getElementById("q").oninput = function(){
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(reloadAll, 250);
+};
+
+function closeFolder(){ document.getElementById("fmask").classList.remove("on"); }
+function openFolder(){
+  document.getElementById("dirMsg").textContent = "";
+  document.getElementById("fmask").classList.add("on");
+  loadTree(store.folder || "/");
+}
+async function loadTree(path){
+  const box = document.getElementById("dirList");
+  box.textContent = "";
+  const wait = document.createElement("div");
+  wait.className = "hint";
+  wait.style.padding = "10px";
+  wait.textContent = "Загрузка…";
+  box.appendChild(wait);
+  function row(label, go){
+    const el = document.createElement("div");
+    el.className = "frow";
+    const name = document.createElement("span");
+    name.style.flex = "1";
+    name.textContent = label;
+    const mark = document.createElement("span");
+    mark.className = "open";
+    mark.textContent = "›";
+    el.appendChild(name);
+    el.appendChild(mark);
+    el.onclick = function(){ loadTree(go); };
+    return el;
+  }
+  try {
+    const d = await api("/api/browse?path=" + encodeURIComponent(path || "/"));
+    document.getElementById("dirPath").textContent = (!d.path || d.path === "/") ? "Общие папки" : d.path;
+    window._tree_dir = d.path || "/";
+    box.textContent = "";
+    if (d.path && d.path !== "/") box.appendChild(row("← Назад", d.parent || "/"));
+    (d.items || []).forEach(function(it){ box.appendChild(row(it.name, it.path)); });
+    if (d.error) {
+      const err = document.createElement("div");
+      err.className = "err";
+      err.style.padding = "8px";
+      err.textContent = d.error;
+      box.appendChild(err);
+      const bar = document.createElement("div");
+      bar.style.padding = "0 8px 8px";
+      const btn = document.createElement("button");
+      btn.className = "btn";
+      btn.type = "button";
+      btn.textContent = "Выдать доступ";
+      btn.onclick = function(ev){ ev.stopPropagation(); grantShare(); };
+      bar.appendChild(btn);
+      box.appendChild(bar);
+    }
+    if (!box.children.length) {
+      const empty = document.createElement("div");
+      empty.className = "hint";
+      empty.style.padding = "10px";
+      empty.textContent = "Папок нет. Эту папку можно выбрать.";
+      box.appendChild(empty);
+    }
+  } catch (e) {
+    box.textContent = "";
+    const err = document.createElement("div");
+    err.className = "err";
+    err.style.padding = "8px";
+    err.textContent = e.message;
+    box.appendChild(err);
+  }
+}
+async function pickFolder(){
+  const path = window._tree_dir || "";
+  const msg = document.getElementById("dirMsg");
+  if (path.indexOf("/volume") !== 0) { msg.className = "err"; msg.textContent = "Сначала откройте папку на томе."; return; }
+  msg.className = "hint"; msg.textContent = "Сохранение…";
+  try {
+    const d = await api("/api/folder", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({folder: path})});
+    if (!d.ok) { msg.className = "err"; msg.textContent = d.msg || "Папка не выбрана."; return; }
+    closeFolder();
+    await reloadAll();
+  } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+}
+async function createFolder(){
+  const name = document.getElementById("newFolder").value.trim();
+  const parent = window._tree_dir || "";
+  if (!name) { notice("Введите имя папки."); return; }
+  if (parent.indexOf("/volume") !== 0) { notice("Сначала откройте общую папку."); return; }
+  try {
+    const d = await api("/api/mkdir", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({path: parent, name: name})});
+    if (!d.ok) { notice(d.msg || "Папка не создана."); return; }
+    document.getElementById("newFolder").value = "";
+    loadTree(parent);
+  } catch (e) { notice(e.message); }
+}
+async function grantShare(){
+  const path = window._tree_dir || "";
+  const m = String(path).match(/^\/volume\d+\/([^/]+)/);
+  if (!m) { notice("Сначала откройте общую папку."); return; }
+  const share = m[1];
+  const user = "KeyVault";
+  try {
+    const SYNO = window.parent && window.parent.SYNO;
+    if (!SYNO || !SYNO.API) throw new Error("окно вне DSM");
+    const listed = await new Promise(function(resolve, reject){
+      SYNO.API.Request({api:"SYNO.Core.Share.Permission", method:"list", version:1, params:{name:share, user_group_type:"system"},
+        callback: function(ok, data){ ok ? resolve(data||{}) : reject(new Error("DSM не выдал права")); }});
+    });
+    let items = listed.items || listed.permissions || [];
+    let found = false;
+    items = items.map(function(p){ if (p.name===user){ found=true; return Object.assign({}, p, {is_writable:true, is_readonly:false, is_deny:false}); } return p; });
+    if (!found) items.push({name:user, is_writable:true, is_readonly:false, is_deny:false, is_custom:false});
+    await new Promise(function(resolve, reject){
+      SYNO.API.Request({api:"SYNO.Core.Share.Permission", method:"set", version:1,
+        params:{name:share, user_group_type:"system", permissions: items},
+        callback: function(ok){ ok ? resolve() : reject(new Error("DSM не записал права")); }});
+    });
+    notice("Пользователю пакета выданы права на «"+share+"». Откройте папку ещё раз.");
+  } catch (e) {
+    notice("Не удалось выдать права автоматически.\n\nПанель управления → Общая папка → "+share+" → Разрешения → Системные внутренние пользователи → KeyVault → Чтение и запись.");
+  }
+}
+
+function closeGroup(){ document.getElementById("gmask").classList.remove("on"); }
+function openGroup(row){
+  if (!store.folder) { openFolder(); return; }
+  editingGroup = row || null;
+  document.getElementById("gTitle").textContent = row ? "Группа" : "Новая группа";
+  document.getElementById("g_name").value = row ? row.name : "";
+  document.getElementById("gDel").style.display = row ? "" : "none";
+  document.getElementById("gMsg").textContent = "";
+  document.getElementById("gmask").classList.add("on");
+  document.getElementById("g_name").focus();
+}
+async function saveGroup(){
+  const msg = document.getElementById("gMsg");
+  msg.className = "hint"; msg.textContent = "Сохранение…";
+  try {
+    const d = await api("/api/group", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({
+      id: editingGroup ? editingGroup.id : "",
+      name: document.getElementById("g_name").value
+    })});
+    if (!d.ok) {
+      msg.className = "err"; msg.textContent = d.msg || "Не сохранено";
+      if ((d.msg || "").indexOf("активац") >= 0) openLicense();
+      return;
+    }
+    closeGroup();
+    if (d.id) groupFilter = d.id;
+    await reloadAll();
+  } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+}
+async function removeGroup(){
+  if (!editingGroup) return;
+  if (!confirm("Удалить группу «" + editingGroup.name + "»? Записи останутся без группы.")) return;
+  try {
+    const d = await api("/api/group_delete", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({id: editingGroup.id})});
+    if (!d.ok) { notice(d.msg || "Группа не удалена."); return; }
+    groupFilter = "all";
+    closeGroup();
+    await reloadAll();
+  } catch (e) { notice(e.message); }
+}
+
+function fillGroups(selected){
+  const el = document.getElementById("i_group");
+  el.textContent = "";
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = "Без группы";
+  el.appendChild(empty);
+  (store.groups || []).forEach(function(row){
+    const opt = document.createElement("option");
+    opt.value = row.id;
+    opt.textContent = row.name;
+    el.appendChild(opt);
+  });
+  el.value = selected || "";
+}
+function closeItem(){
+  document.getElementById("i_secret").value = "";
+  document.getElementById("emask").classList.remove("on");
+}
+function openItem(item){
+  if (!store.folder) { openFolder(); return; }
+  editingItem = item || null;
+  document.getElementById("eTitle").textContent = item ? "Изменить запись" : "Новая запись";
+  const kind = item ? item.kind : "password";
+  document.querySelectorAll("input[name=kind]").forEach(function(node){ node.checked = node.value === kind; });
+  document.getElementById("i_title").value = item ? item.title : "";
+  fillGroups(item ? item.group_id : (groupFilter !== "all" && groupFilter !== "none" ? groupFilter : ""));
+  document.getElementById("i_login").value = item ? (item.login || "") : "";
+  document.getElementById("i_secret").value = item ? "********" : "";
+  document.getElementById("i_secret").type = "password";
+  document.getElementById("i_url").value = item ? (item.url || "") : "";
+  document.getElementById("i_note").value = item ? (item.note || "") : "";
+  document.getElementById("i_secret_hint").textContent = item ? "Звёздочки означают «не менять». Сотрите их, чтобы записать новый секрет или очистить поле." : "";
+  document.getElementById("eMsg").textContent = "";
+  syncKindLabel();
+  document.getElementById("emask").classList.add("on");
+}
+function syncKindLabel(){
+  const kind = (document.querySelector("input[name=kind]:checked") || {}).value || "password";
+  document.getElementById("i_secret_label").textContent = kind === "key" ? "Лицензионный ключ" : "Пароль";
+}
+document.querySelectorAll("input[name=kind]").forEach(function(node){ node.onchange = syncKindLabel; });
+async function saveItem(){
+  const msg = document.getElementById("eMsg");
+  msg.className = "hint"; msg.textContent = "Сохранение…";
+  const kind = (document.querySelector("input[name=kind]:checked") || {}).value || "password";
+  try {
+    const d = await api("/api/item", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({
+      id: editingItem ? editingItem.id : "",
+      kind: kind,
+      title: document.getElementById("i_title").value,
+      group_id: document.getElementById("i_group").value,
+      login: document.getElementById("i_login").value,
+      secret: document.getElementById("i_secret").value,
+      url: document.getElementById("i_url").value,
+      note: document.getElementById("i_note").value
+    })});
+    if (!d.ok) {
+      msg.className = "err"; msg.textContent = d.msg || "Не сохранено";
+      if ((d.msg || "").indexOf("активац") >= 0) openLicense();
+      return;
+    }
+    closeItem();
+    closeView();
+    await reloadAll();
+  } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+}
+
+function closeView(){
+  viewing = null;
+  revealed = "";
+  const field = document.getElementById("v_secret");
+  field.value = "";
+  field.type = "password";
+  document.getElementById("vShow").textContent = "Показать";
+  document.getElementById("vmask").classList.remove("on");
+}
+function openView(id){
+  const item = (store.items || []).find(function(row){ return row.id === id; });
+  if (!item) return;
+  viewing = item;
+  revealed = "";
+  document.getElementById("vTitle").textContent = item.title || "Запись";
+  const meta = document.getElementById("vMeta");
+  meta.textContent = "";
+  [["Тип", kindName(item.kind)], ["Группа", groupName(item.group_id)], ["Логин", item.login || "—"], ["Адрес", item.url || "—"], ["Заметка", item.note || "—"], ["Изменено", item.updated || "—"]].forEach(function(pair){
+    const k = document.createElement("div");
+    k.textContent = pair[0];
+    const v = document.createElement("div");
+    v.textContent = pair[1];
+    v.style.whiteSpace = "pre-wrap";
+    meta.appendChild(k);
+    meta.appendChild(v);
+  });
+  const field = document.getElementById("v_secret");
+  field.type = "password";
+  field.value = item.has_secret ? "••••••••" : "";
+  document.getElementById("vShow").textContent = "Показать";
+  document.getElementById("vMsg").textContent = "";
+  document.getElementById("vmask").classList.add("on");
+}
+async function toggleSecret(){
+  if (!viewing) return;
+  const field = document.getElementById("v_secret");
+  if (field.type === "text") {
+    field.type = "password";
+    field.value = viewing.has_secret ? "••••••••" : "";
+    document.getElementById("vShow").textContent = "Показать";
+    return;
+  }
+  if (!revealed && viewing.has_secret) {
+    try {
+      const d = await api("/api/reveal", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({id: viewing.id})});
+      if (!d.ok) { document.getElementById("vMsg").className = "err"; document.getElementById("vMsg").textContent = d.msg || "Не удалось показать"; return; }
+      revealed = d.secret || "";
+    } catch (e) { document.getElementById("vMsg").className = "err"; document.getElementById("vMsg").textContent = e.message; return; }
+  }
+  field.type = "text";
+  field.value = revealed;
+  document.getElementById("vShow").textContent = "Скрыть";
+}
+function copySecret(){
+  if (!viewing) return;
+  const finish = function(text){
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    area.remove();
+    document.getElementById("vMsg").className = "hint";
+    document.getElementById("vMsg").textContent = "Скопировано в буфер.";
+  };
+  if (revealed || !viewing.has_secret) { finish(revealed); return; }
+  api("/api/reveal", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({id: viewing.id})}).then(function(d){
+    if (!d.ok) { document.getElementById("vMsg").className = "err"; document.getElementById("vMsg").textContent = d.msg || "Не удалось скопировать"; return; }
+    revealed = d.secret || "";
+    finish(revealed);
+  }).catch(function(e){ document.getElementById("vMsg").className = "err"; document.getElementById("vMsg").textContent = e.message; });
+}
+function editFromView(){
+  if (!viewing) return;
+  const item = viewing;
+  closeView();
+  openItem(item);
+}
+async function removeItem(){
+  if (!viewing) return;
+  if (!confirm("Удалить запись «" + (viewing.title || "") + "»?")) return;
+  try {
+    const d = await api("/api/item_delete", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({id: viewing.id})});
+    if (!d.ok) { notice(d.msg || "Запись не удалена."); return; }
+    closeView();
+    await reloadAll();
+  } catch (e) { notice(e.message); }
+}
+
+function putSerial(serial){
+  lic.serial = serial || lic.serial || "";
+  const box = document.getElementById("off_serial");
+  if (box) box.value = lic.serial;
+}
+function fmtTime(ts){
+  const n = Number(ts || 0);
+  if (!n) return "ещё не проверялась";
+  try { return new Date(n * 1000).toLocaleString(); } catch (e) { return ""; }
+}
+function showInfo(){
+  closeLicense(); closeOffline();
+  const rows = [["Состояние", lic.activated ? "Активирована" : "Не активирована"], ["Кому выдана", lic.issued_to || "—"], ["Срок", lic.expires_at || "бессрочно"], ["Последняя проверка", fmtTime(lic.checked_at)]];
+  document.getElementById("licInfo").innerHTML = rows.map(function(r){ return '<div>'+esc(r[0])+'</div><div>'+esc(r[1])+'</div>'; }).join("");
+  const msg = document.getElementById("infoMsg");
+  msg.className = lic.activated ? "hint" : "err";
+  msg.textContent = lic.message || "";
+  document.getElementById("imask").classList.add("on");
+}
+function closeInfo(){ document.getElementById("imask").classList.remove("on"); }
+function showOnline(){
+  closeInfo(); closeOffline();
+  document.getElementById("lic_key").value = lic.key || "";
+  const msg = document.getElementById("licMsg");
+  msg.className = "hint";
+  msg.textContent = lic.message || "";
+  document.getElementById("lmask").classList.add("on");
+}
+function askDsmSerial(){
+  return new Promise(function(resolve){
+    var finished = false;
+    function done(value){ if (finished) return; finished = true; resolve(String(value || "").trim()); }
+    setTimeout(function(){ done(""); }, 5000);
+    function pick(data){ if (!data) return ""; if (data.serial) return data.serial; if (data.data && data.data.serial) return data.data.serial; return ""; }
+    try { var session = parent.SYNO && parent.SYNO.SDS && parent.SYNO.SDS.Session; if (session && session.serial) { done(session.serial); return; } } catch (e) {}
+    fetch("/webapi/entry.cgi?api=SYNO.Core.System&version=1&method=info", {credentials:"same-origin"})
+      .then(function(r){ return r.json(); }).then(function(j){ done(pick(j)); }).catch(function(){ done(""); });
+  });
+}
+async function resolveSerial(){
+  var local = "";
+  try { local = await askDsmSerial(); } catch (e) {}
+  try { var st = await api("/api/license"); lic = st; paintLicense(); } catch (e) {}
+  putSerial(local || lic.serial || "");
+  return lic.serial;
+}
+function closeLicense(){ document.getElementById("lmask").classList.remove("on"); }
+function closeOffline(){ document.getElementById("omask").classList.remove("on"); }
+function openOffline(){
+  closeLicense(); closeInfo(); putSerial(lic.serial);
+  document.getElementById("off_key").value = lic.key || document.getElementById("lic_key").value || "";
+  const secret = document.getElementById("lic_secret");
+  if (secret && !secret.value) secret.value = lic.secret_code || "";
+  const msg = document.getElementById("offMsg");
+  msg.className = lic.serial ? "hint" : "err";
+  msg.textContent = lic.serial ? "" : "Серийный номер DSM не прочитан";
+  document.getElementById("omask").classList.add("on");
+}
+function backToOnline(){ closeOffline(); showOnline(); }
+async function openLicense(){
+  closeOffline(); closeInfo();
+  await resolveSerial();
+  if (lic.activated) showInfo(); else showOnline();
+}
+async function activateOffline(){
+  const msg = document.getElementById("offMsg");
+  msg.className = "hint"; msg.textContent = "Проверка кода…";
+  try {
+    lic = await api("/api/license", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({
+      secret: document.getElementById("lic_secret").value, key: document.getElementById("off_key").value, serial: document.getElementById("off_serial").value
+    })});
+    putSerial(lic.serial); paintLicense();
+    if (lic.activated) showInfo(); else { msg.className = "err"; msg.textContent = lic.message || ""; }
+  } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+}
+async function activateLicense(){
+  const msg = document.getElementById("licMsg");
+  msg.className = "hint"; msg.textContent = "Проверка…";
+  try {
+    lic = await api("/api/license", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({
+      key: document.getElementById("lic_key").value, serial: lic.serial || ""
+    })});
+    putSerial(lic.serial); paintLicense();
+    if (lic.activated) showInfo(); else { msg.className = "err"; msg.textContent = lic.message || ""; }
+  } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+}
+reloadAll();
+</script>
+</body>
+</html>

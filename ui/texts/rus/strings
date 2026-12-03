@@ -1,0 +1,6 @@
+[app]
+displayname="Synology Keys & Passwords"
+description="Ключи и пароли"
+
+[locale]
+code="rus"
