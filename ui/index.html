@@ -73,6 +73,8 @@ input, select, textarea { width:100%; max-width:460px; border:1px solid #cfd4da;
 .side-foot button { width:100%; height:30px; border:1px solid #d5d8de; background:#fff; border-radius:3px; color:#333; cursor:pointer; font-size:12px; }
 .kind { display:flex; gap:16px; margin-top:4px; font-weight:400; }
 .kind label { margin:0; font-weight:400; display:flex; align-items:center; gap:6px; }
+.checks { display:flex; flex-direction:column; gap:6px; margin-top:4px; }
+.checks label { margin:0; font-weight:400; display:flex; align-items:center; gap:8px; }
 input[type=radio], input[type=checkbox] { width:16px; height:16px; max-width:16px; padding:0; margin:0; flex:none; }
 .secretbox { display:flex; gap:8px; align-items:center; }
 .secretbox input { flex:1; max-width:none; font-family:ui-monospace, Consolas, monospace; }
@@ -88,6 +90,7 @@ input[type=radio], input[type=checkbox] { width:16px; height:16px; max-width:16p
     <div class="tb">
       <button class="primary" title="Новая запись" onclick="openItem()">+</button>
       <button class="wide" title="Новая группа" onclick="openGroup()">Группа</button>
+      <button class="wide" title="Общие правила пароля" onclick="openPolicy()">Правила</button>
       <button title="Справка" onclick="openHelp()">?</button>
       <button title="Лицензия" onclick="openLicense()">&#128273;</button>
       <button title="Обновить" onclick="reloadAll()">&#8635;</button>
@@ -150,7 +153,11 @@ input[type=radio], input[type=checkbox] { width:16px; height:16px; max-width:16p
       <label>Группа</label><select id="i_group"></select>
       <label>Логин</label><input id="i_login" maxlength="200" autocomplete="off">
       <label id="i_secret_label">Пароль</label>
-      <input id="i_secret" type="password" maxlength="8000" autocomplete="new-password">
+      <div class="secretbox">
+        <input id="i_secret" type="password" maxlength="8000" autocomplete="new-password">
+        <button class="btn sec" type="button" id="genBtn" onclick="openGen()">Сгенерировать</button>
+      </div>
+      <div class="hint" id="i_rule_note"></div>
       <div class="hint" id="i_secret_hint"></div>
       <label>Адрес или продукт</label><input id="i_url" maxlength="500">
       <label>Заметка</label><textarea id="i_note" rows="3" maxlength="4000"></textarea>
@@ -222,6 +229,33 @@ input[type=radio], input[type=checkbox] { width:16px; height:16px; max-width:16p
     </div>
   </div>
 </div>
+<div class="mask" id="pmask">
+  <div class="wiz" style="width:520px">
+    <h2 id="pTitle">Правила пароля<button type="button" onclick="closePolicy()">×</button></h2>
+    <div class="inner">
+      <div class="hint" id="pHint"></div>
+      <label>Длина</label><input id="p_length" type="number" min="4" max="128" value="20">
+      <div class="checks">
+        <label><input type="checkbox" id="p_upper" checked> Заглавные A–Z</label>
+        <label><input type="checkbox" id="p_lower" checked> Строчные a–z</label>
+        <label><input type="checkbox" id="p_digits" checked> Цифры 0–9</label>
+        <label><input type="checkbox" id="p_symbols" checked> Знаки</label>
+        <label><input type="checkbox" id="p_nosimilar"> Без похожих символов 0, O, o, 1, l, I</label>
+      </div>
+      <label>Какие знаки использовать</label><input id="p_extra" maxlength="80" spellcheck="false" autocomplete="off">
+      <div id="pMsg" class="hint"></div>
+    </div>
+    <div class="actions" id="pGlobalActs">
+      <button class="btn sec" type="button" onclick="closePolicy()">Закрыть</button>
+      <button class="btn" type="button" onclick="savePolicy()">Сохранить</button>
+    </div>
+    <div class="actions" id="pItemActs" style="display:none">
+      <button class="btn sec" type="button" onclick="useGlobalRule()">Вернуть общие</button>
+      <button class="btn sec" type="button" onclick="makeGlobalRule()">Сделать общими</button>
+      <button class="btn" type="button" onclick="applyGenerated()">Сгенерировать</button>
+    </div>
+  </div>
+</div>
 <div class="mask" id="nmask">
   <div class="wiz" style="width:480px">
     <h2>Сообщение<button type="button" onclick="closeNotice()">×</button></h2>
@@ -241,6 +275,9 @@ let store = {folder:"", ready:false, need_folder:true, groups:[], items:[], coun
 let lic = {activated:false, limited:true, serial:"", message:""};
 let groupFilter = "all";
 let groupIcon = "folder";
+let editingRule = null;
+let policyMode = "global";
+const DEFAULT_POLICY = {length:20, upper:true, lower:true, digits:true, symbols:true, extra:"!@#$%^&*()-_=+", nosimilar:false};
 const GROUP_ICONS = [
   ["folder", "Папка"],
   ["site", "Сайт"],
@@ -707,9 +744,138 @@ function closeItem(){
   document.getElementById("i_secret").value = "";
   document.getElementById("emask").classList.remove("on");
 }
+function policyOf(raw){
+  const src = raw && typeof raw === "object" ? raw : {};
+  const base = DEFAULT_POLICY;
+  let length = parseInt(src.length, 10);
+  if (!length) length = base.length;
+  if (length < 4) length = 4;
+  if (length > 128) length = 128;
+  return {
+    length: length,
+    upper: src.upper !== false,
+    lower: src.lower !== false,
+    digits: src.digits !== false,
+    symbols: src.symbols !== false,
+    extra: (src.extra || base.extra).toString().slice(0, 80),
+    nosimilar: !!src.nosimilar
+  };
+}
+function currentPolicy(){
+  return policyOf(store.policy || DEFAULT_POLICY);
+}
+function fillPolicy(raw){
+  const rule = policyOf(raw);
+  document.getElementById("p_length").value = rule.length;
+  document.getElementById("p_upper").checked = rule.upper;
+  document.getElementById("p_lower").checked = rule.lower;
+  document.getElementById("p_digits").checked = rule.digits;
+  document.getElementById("p_symbols").checked = rule.symbols;
+  document.getElementById("p_nosimilar").checked = rule.nosimilar;
+  document.getElementById("p_extra").value = rule.extra;
+}
+function readPolicy(){
+  return policyOf({
+    length: document.getElementById("p_length").value,
+    upper: document.getElementById("p_upper").checked,
+    lower: document.getElementById("p_lower").checked,
+    digits: document.getElementById("p_digits").checked,
+    symbols: document.getElementById("p_symbols").checked,
+    nosimilar: document.getElementById("p_nosimilar").checked,
+    extra: document.getElementById("p_extra").value
+  });
+}
+function samePolicy(a, b){
+  const left = policyOf(a);
+  const right = policyOf(b);
+  return left.length === right.length && left.upper === right.upper && left.lower === right.lower && left.digits === right.digits && left.symbols === right.symbols && left.nosimilar === right.nosimilar && left.extra === right.extra;
+}
+function paintRuleNote(){
+  const note = document.getElementById("i_rule_note");
+  if (!note) return;
+  const kind = (document.querySelector("input[name=kind]:checked") || {}).value || "password";
+  if (kind !== "password") { note.textContent = ""; return; }
+  note.textContent = editingRule ? "Для этого пароля запомнены свои правила." : "Если не менять правила, используется общее правило.";
+}
+function openPolicy(){
+  if (!store.folder) { openFolder(); return; }
+  policyMode = "global";
+  document.getElementById("pTitle").firstChild.textContent = "Общие правила пароля";
+  document.getElementById("pHint").textContent = "Эти правила берутся для новых паролей. Они лежат в файле хранилища и переедут вместе с папкой на другой NAS.";
+  document.getElementById("pGlobalActs").style.display = "flex";
+  document.getElementById("pItemActs").style.display = "none";
+  document.getElementById("pMsg").className = "hint";
+  document.getElementById("pMsg").textContent = "";
+  fillPolicy(currentPolicy());
+  document.getElementById("pmask").classList.add("on");
+}
+function closePolicy(){ document.getElementById("pmask").classList.remove("on"); }
+async function savePolicy(){
+  const msg = document.getElementById("pMsg");
+  msg.className = "hint"; msg.textContent = "Сохранение…";
+  try {
+    const d = await api("/api/policy", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(readPolicy())});
+    if (!d.ok) { msg.className = "err"; msg.textContent = d.msg || "Не сохранено"; return; }
+    store.policy = d.policy || readPolicy();
+    closePolicy();
+  } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+}
+function openGen(){
+  if (!store.folder) { openFolder(); return; }
+  policyMode = "item";
+  document.getElementById("pTitle").firstChild.textContent = "Пароль";
+  document.getElementById("pHint").textContent = editingRule ? "Правила этой записи. «Вернуть общие» снова берёт общее правило. «Сделать общими» записывает эти поля для всех новых паролей." : "Сейчас общее правило. Измените поля, если для этого пароля нужны другие, и нажмите «Сгенерировать».";
+  document.getElementById("pGlobalActs").style.display = "none";
+  document.getElementById("pItemActs").style.display = "flex";
+  document.getElementById("pMsg").className = "hint";
+  document.getElementById("pMsg").textContent = "";
+  fillPolicy(editingRule || currentPolicy());
+  document.getElementById("pmask").classList.add("on");
+}
+function useGlobalRule(){
+  editingRule = null;
+  fillPolicy(currentPolicy());
+  document.getElementById("pHint").textContent = "Снова общее правило. Измените поля, если для этого пароля нужны другие.";
+  document.getElementById("pMsg").className = "hint";
+  document.getElementById("pMsg").textContent = "";
+  paintRuleNote();
+}
+async function makeGlobalRule(){
+  const msg = document.getElementById("pMsg");
+  msg.className = "hint"; msg.textContent = "Сохранение…";
+  const rule = readPolicy();
+  try {
+    const d = await api("/api/policy", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(rule)});
+    if (!d.ok) { msg.className = "err"; msg.textContent = d.msg || "Не сохранено"; return; }
+    store.policy = d.policy || rule;
+    editingRule = null;
+    paintRuleNote();
+    await putGenerated(store.policy);
+  } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+}
+async function applyGenerated(){
+  const rule = readPolicy();
+  editingRule = samePolicy(rule, currentPolicy()) ? null : rule;
+  paintRuleNote();
+  await putGenerated(rule);
+}
+async function putGenerated(rule){
+  const msg = document.getElementById("pMsg");
+  msg.className = "hint"; msg.textContent = "Генерация…";
+  try {
+    const d = await api("/api/generate", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({rule: rule})});
+    if (!d.ok) { msg.className = "err"; msg.textContent = d.msg || "Не удалось составить пароль"; return; }
+    const field = document.getElementById("i_secret");
+    field.type = "text";
+    field.value = d.password || "";
+    document.getElementById("i_secret_hint").textContent = "Новый пароль подставлен в поле. Сохраните запись, чтобы он записался.";
+    closePolicy();
+  } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+}
 function openItem(item){
   if (!store.folder) { openFolder(); return; }
   editingItem = item || null;
+  editingRule = item && item.rule ? policyOf(item.rule) : null;
   document.getElementById("eTitle").textContent = item ? "Изменить запись" : "Новая запись";
   const kind = item ? item.kind : "password";
   document.querySelectorAll("input[name=kind]").forEach(function(node){ node.checked = node.value === kind; });
@@ -728,6 +894,9 @@ function openItem(item){
 function syncKindLabel(){
   const kind = (document.querySelector("input[name=kind]:checked") || {}).value || "password";
   document.getElementById("i_secret_label").textContent = kind === "key" ? "Лицензионный ключ" : "Пароль";
+  const gen = document.getElementById("genBtn");
+  if (gen) gen.style.display = kind === "password" ? "" : "none";
+  paintRuleNote();
 }
 document.querySelectorAll("input[name=kind]").forEach(function(node){ node.onchange = syncKindLabel; });
 async function saveItem(){
@@ -743,7 +912,8 @@ async function saveItem(){
       login: document.getElementById("i_login").value,
       secret: document.getElementById("i_secret").value,
       url: document.getElementById("i_url").value,
-      note: document.getElementById("i_note").value
+      note: document.getElementById("i_note").value,
+      rule: kind === "password" ? editingRule : null
     })});
     if (!d.ok) {
       msg.className = "err"; msg.textContent = d.msg || "Не сохранено";

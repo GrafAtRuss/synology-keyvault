@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Зашифрованное хранилище ключей и паролей. Файл открывается на любом NAS с этим пакетом."""
-import datetime, fcntl, hashlib, json, os, re, time
+import datetime, fcntl, hashlib, json, os, re, secrets, time
 import lic
 
 VAR = "/var/packages/KeyVault/var"
@@ -100,6 +100,11 @@ def new_id():
 
 
 GROUP_ICONS = ("folder", "site", "app", "service", "server", "mail", "key", "user", "bank", "cloud")
+_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_LOWER = "abcdefghijklmnopqrstuvwxyz"
+_DIGITS = "0123456789"
+_SYMBOLS = "!@#$%^&*()-_=+"
+_SIMILAR = set("0Oo1lI")
 
 
 def group_icon(value):
@@ -107,8 +112,87 @@ def group_icon(value):
     return value if value in GROUP_ICONS else "folder"
 
 
+def _flag(raw, name, default):
+    if not isinstance(raw, dict) or name not in raw:
+        return default
+    return bool(raw.get(name))
+
+
+def _symbol_set(text):
+    seen = []
+    for ch in str(text or ""):
+        if ch <= " " or ord(ch) > 126 or ch in seen:
+            continue
+        seen.append(ch)
+    return "".join(seen)
+
+
+def normalize_policy(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    try:
+        length = int(raw.get("length") if raw.get("length") not in (None, "") else 20)
+    except (TypeError, ValueError):
+        length = 20
+    if length < 4:
+        length = 4
+    if length > 128:
+        length = 128
+    extra = _symbol_set(raw.get("extra") if isinstance(raw, dict) and "extra" in raw else _SYMBOLS)
+    if not extra:
+        extra = _SYMBOLS
+    return {
+        "length": length,
+        "upper": _flag(raw, "upper", True),
+        "lower": _flag(raw, "lower", True),
+        "digits": _flag(raw, "digits", True),
+        "symbols": _flag(raw, "symbols", True),
+        "extra": extra,
+        "nosimilar": _flag(raw, "nosimilar", False),
+    }
+
+
+def _pool(text, nosimilar):
+    if not nosimilar:
+        return text
+    return "".join(ch for ch in text if ch not in _SIMILAR)
+
+
+def generate_password(raw):
+    policy = normalize_policy(raw)
+    chosen = []
+    if policy["upper"]:
+        chosen.append(_pool(_UPPER, policy["nosimilar"]))
+    if policy["lower"]:
+        chosen.append(_pool(_LOWER, policy["nosimilar"]))
+    if policy["digits"]:
+        chosen.append(_pool(_DIGITS, policy["nosimilar"]))
+    if policy["symbols"]:
+        chosen.append(_pool(policy["extra"], policy["nosimilar"]))
+    if not chosen:
+        return {"ok": False, "msg": "Отметьте хотя бы один набор символов."}
+    if any(not pool for pool in chosen):
+        return {"ok": False, "msg": "В одном из наборов не осталось символов. Снимите «Без похожих» или добавьте другие знаки."}
+    pools = chosen
+    if policy["length"] < len(pools):
+        return {"ok": False, "msg": "Длина меньше числа выбранных наборов. Увеличьте длину или снимите лишний набор."}
+    alphabet = []
+    for pool in pools:
+        for ch in pool:
+            if ch not in alphabet:
+                alphabet.append(ch)
+    picks = [secrets.choice(pool) for pool in pools]
+    while len(picks) < policy["length"]:
+        picks.append(secrets.choice("".join(alphabet)))
+    index = len(picks) - 1
+    while index > 0:
+        swap = secrets.randbelow(index + 1)
+        picks[index], picks[swap] = picks[swap], picks[index]
+        index -= 1
+    return {"ok": True, "password": "".join(picks), "policy": policy}
+
+
 def empty_store():
-    return {"groups": [], "items": []}
+    return {"groups": [], "items": [], "policy": normalize_policy({})}
 
 
 def normalize(data):
@@ -140,7 +224,7 @@ def normalize(data):
         if gid not in known:
             gid = ""
         seen_items.add(iid)
-        items.append({
+        row = {
             "id": iid,
             "group_id": gid,
             "kind": kind,
@@ -150,8 +234,11 @@ def normalize(data):
             "url": clean(raw.get("url"), 500).strip(),
             "note": clean(raw.get("note"), 4000),
             "updated": clean(raw.get("updated"), 19),
-        })
-    return {"groups": groups, "items": items}
+        }
+        if kind == "password" and isinstance(raw.get("rule"), dict):
+            row["rule"] = normalize_policy(raw.get("rule"))
+        items.append(row)
+    return {"groups": groups, "items": items, "policy": normalize_policy((data or {}).get("policy"))}
 
 
 def seal_store(data):
@@ -223,6 +310,7 @@ def public_item(item):
         "note": item.get("note") or "",
         "updated": item.get("updated") or "",
         "has_secret": bool(item.get("secret")),
+        "rule": item.get("rule") or None,
     }
 
 
@@ -254,6 +342,7 @@ def state(query=""):
         "free_groups": FREE_GROUPS,
         "error": "",
         "file": VAULT_NAME,
+        "policy": normalize_policy({}),
     }
     if not folder:
         return base
@@ -264,6 +353,7 @@ def state(query=""):
         return base
     base["ready"] = True
     base["counts"] = counts(data)
+    base["policy"] = data.get("policy") or normalize_policy({})
     base["groups"] = [{"id": row["id"], "name": row["name"], "icon": row.get("icon") or "folder"} for row in data["groups"]]
     needle = (query or "").strip().lower()
     rows = []
@@ -353,6 +443,19 @@ def save_group(payload):
     return result
 
 
+def save_policy(payload):
+    policy = normalize_policy(payload)
+
+    def change(data):
+        data["policy"] = policy
+        return {"ok": True, "policy": policy, "msg": "Общие правила сохранены."}
+
+    result = _mutate(change)
+    if result.get("ok"):
+        log("Общие правила пароля сохранены")
+    return result
+
+
 def delete_group(group_id):
     gid = safe_id(group_id)
     if not gid:
@@ -415,6 +518,13 @@ def save_item(payload):
             "note": clean(payload.get("note"), 4000),
             "updated": _stamp(),
         }
+        if kind == "password":
+            if "rule" in payload:
+                rule = payload.get("rule")
+                if isinstance(rule, dict):
+                    row["rule"] = normalize_policy(rule)
+            elif found and isinstance(found.get("rule"), dict):
+                row["rule"] = normalize_policy(found.get("rule"))
         if found:
             index = data["items"].index(found)
             data["items"][index] = row

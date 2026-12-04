@@ -196,6 +196,12 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/item_delete":
             self._send(200, vault.delete_item(data.get("id") or ""))
             return
+        if path == "/api/policy":
+            self._send(200, vault.save_policy(data))
+            return
+        if path == "/api/generate":
+            self._send(200, vault.generate_password(data.get("rule") or data))
+            return
         if path == "/api/reveal":
             self._send(200, vault.reveal(data.get("id") or ""))
             return
